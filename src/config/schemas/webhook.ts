@@ -8,5 +8,5 @@ export const WebhookSchema = z.object({
     notifyUsers: z.array(z.number()).default([]),
     debounceMs: z.number().int().nonnegative().default(3000),
     maxPushCommits: z.number().int().positive().default(8),
-    actionsKeywords: z.array(z.string()).default(['Deploy'])
+    actionsWorkflowPaths: z.array(z.string()).default(['.github/workflows/deploy.yml'])
 });

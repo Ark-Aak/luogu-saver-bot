@@ -21,12 +21,20 @@ test('group config defaults preserve existing behavior', () => {
     assert.equal(group.enabledGroupIds, null);
 });
 
-test('webhook config defaults actionsKeywords to Deploy and accepts custom keywords', () => {
+test('webhook config defaults actionsWorkflowPaths and accepts custom repo-scoped paths', () => {
     const defaults = WebhookSchema.parse({});
-    assert.deepEqual(defaults.actionsKeywords, ['Deploy']);
+    assert.deepEqual(defaults.actionsWorkflowPaths, ['.github/workflows/deploy.yml']);
 
-    const custom = WebhookSchema.parse({ actionsKeywords: ['Release', 'Publish'] });
-    assert.deepEqual(custom.actionsKeywords, ['Release', 'Publish']);
+    const custom = WebhookSchema.parse({
+        actionsWorkflowPaths: [
+            'laikit-dev/luogu-saver:.github/workflows/deploy.yml',
+            'laikit-dev/luogu-saver:.github/workflows/sync-ros.yml'
+        ]
+    });
+    assert.deepEqual(custom.actionsWorkflowPaths, [
+        'laikit-dev/luogu-saver:.github/workflows/deploy.yml',
+        'laikit-dev/luogu-saver:.github/workflows/sync-ros.yml'
+    ]);
 });
 
 test('configured group IDs act as a strict allowlist', () => {

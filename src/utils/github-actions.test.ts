@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     formatWorkflowRunMessage,
-    matchesWorkflowRunKeywords,
+    matchesWorkflowRunPaths,
     parseWorkflowRunPayload
 } from '@/utils/github-actions';
 
@@ -63,54 +63,75 @@ test('parseWorkflowRunPayload validates required fields and extracts workflow me
     );
 });
 
-test('matchesWorkflowRunKeywords performs case-insensitive keyword filtering across workflow fields', () => {
+test('matchesWorkflowRunPaths performs exact repo-agnostic and repo-scoped workflow path matching', () => {
     const deployRun = parseWorkflowRunPayload(baseRawPayload);
     assert.ok(deployRun);
-    assert.equal(matchesWorkflowRunKeywords(deployRun, ['Deploy']), true);
-    assert.equal(matchesWorkflowRunKeywords(deployRun, ['  deploy  ']), true);
+    assert.equal(matchesWorkflowRunPaths(deployRun, ['.github/workflows/deploy.yml']), true);
+    assert.equal(matchesWorkflowRunPaths(deployRun, ['  /.github/workflows/Deploy.yml  ']), true);
+    assert.equal(matchesWorkflowRunPaths(deployRun, ['owner/repo:.github/workflows/deploy.yml']), true);
+    assert.equal(matchesWorkflowRunPaths(deployRun, ['other/repo:.github/workflows/deploy.yml']), false);
 
-    const ciRun = parseWorkflowRunPayload({
+    const luoguSaverDeploy = parseWorkflowRunPayload({
         ...baseRawPayload,
-        workflow: { name: 'CI', path: '.github/workflows/ci.yml' },
-        workflow_run: {
-            ...baseRawPayload.workflow_run,
-            name: 'CI',
-            display_title: 'fix: unit tests',
-            path: '.github/workflows/ci.yml'
+        repository: {
+            full_name: 'laikit-dev/luogu-saver',
+            html_url: 'https://github.com/laikit-dev/luogu-saver'
         }
     });
-    assert.ok(ciRun);
-    assert.equal(matchesWorkflowRunKeywords(ciRun, ['Deploy']), false);
-    assert.equal(matchesWorkflowRunKeywords(ciRun, ['ci', 'Lint']), true);
-
-    const displayTitleMatch = parseWorkflowRunPayload({
+    const luoguSaverSyncRos = parseWorkflowRunPayload({
         ...baseRawPayload,
-        workflow: { name: 'Release Pipeline', path: '.github/workflows/release.yml' },
+        repository: {
+            full_name: 'laikit-dev/luogu-saver',
+            html_url: 'https://github.com/laikit-dev/luogu-saver'
+        },
+        workflow: { name: 'Sync RainYun ROS', path: '.github/workflows/sync-ros.yml' },
         workflow_run: {
             ...baseRawPayload.workflow_run,
-            name: 'Release Pipeline',
-            display_title: 'Manual deploy to prod',
-            path: '.github/workflows/release.yml'
+            name: 'Sync RainYun ROS',
+            display_title: 'sync ros assets',
+            path: '.github/workflows/sync-ros.yml'
         }
     });
-    assert.ok(displayTitleMatch);
-    assert.equal(matchesWorkflowRunKeywords(displayTitleMatch, ['Deploy']), true);
+    const configuredRules = [
+        'laikit-dev/luogu-saver:.github/workflows/deploy.yml',
+        'laikit-dev/luogu-saver:.github/workflows/sync-ros.yml'
+    ];
+    assert.ok(luoguSaverDeploy);
+    assert.ok(luoguSaverSyncRos);
+    assert.equal(matchesWorkflowRunPaths(luoguSaverDeploy, configuredRules), true);
+    assert.equal(matchesWorkflowRunPaths(luoguSaverSyncRos, configuredRules), true);
 
-    const pathOnlyMatch = parseWorkflowRunPayload({
+    const falseNameCiRun = parseWorkflowRunPayload({
         ...baseRawPayload,
-        workflow: undefined,
+        repository: {
+            full_name: 'laikit-dev/luogu-saver',
+            html_url: 'https://github.com/laikit-dev/luogu-saver'
+        },
+        workflow: { name: 'Deploy Check', path: '.github/workflows/ci-build.yml' },
         workflow_run: {
             ...baseRawPayload.workflow_run,
-            name: 'Pipeline',
-            display_title: 'run pipeline',
-            path: '.github/workflows/deploy-web.yml'
+            name: 'Deploy Check',
+            display_title: 'Deploy simulation',
+            path: '.github/workflows/ci-build.yml'
         }
     });
-    assert.ok(pathOnlyMatch);
-    assert.equal(matchesWorkflowRunKeywords(pathOnlyMatch, ['Deploy']), true);
+    assert.ok(falseNameCiRun);
+    assert.equal(matchesWorkflowRunPaths(falseNameCiRun, configuredRules), false);
+    assert.equal(matchesWorkflowRunPaths(falseNameCiRun, ['.github/workflows/deploy.yml']), false);
 
-    assert.equal(matchesWorkflowRunKeywords(deployRun, []), false);
-    assert.equal(matchesWorkflowRunKeywords(deployRun, ['   ', '']), false);
+    const workflowFallbackMatch = parseWorkflowRunPayload({
+        ...baseRawPayload,
+        workflow: { name: 'Sync RainYun ROS', path: '.github/workflows/sync-ros.yml' },
+        workflow_run: {
+            ...baseRawPayload.workflow_run,
+            path: ''
+        }
+    });
+    assert.ok(workflowFallbackMatch);
+    assert.equal(matchesWorkflowRunPaths(workflowFallbackMatch, ['owner/repo:.github/workflows/sync-ros.yml']), true);
+
+    assert.equal(matchesWorkflowRunPaths(deployRun, []), false);
+    assert.equal(matchesWorkflowRunPaths(deployRun, ['   ', '']), false);
 });
 
 test('formatWorkflowRunMessage formats conclusions, optional fields, and avoids duplicate title', () => {

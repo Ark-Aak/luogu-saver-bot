@@ -5,7 +5,7 @@ import { sendGroupMessage, sendPrivateMessage } from '@/utils/client';
 import { logger } from '@/utils/logger';
 import {
     formatWorkflowRunMessage,
-    matchesWorkflowRunKeywords,
+    matchesWorkflowRunPaths,
     parseWorkflowRunPayload
 } from '@/utils/github-actions';
 import {
@@ -409,8 +409,10 @@ export async function handleGitHubWebhook(client: NapLink, data: GitHubWebhookPa
             logger.info(`Ignored GitHub workflow_run action: ${payload.action}`);
             return;
         }
-        if (!matchesWorkflowRunKeywords(payload, config.webhook.actionsKeywords)) {
-            logger.info(`Ignored GitHub workflow_run not matching keywords: ${payload.workflowRun.name}`);
+        if (!matchesWorkflowRunPaths(payload, config.webhook.actionsWorkflowPaths)) {
+            logger.info(
+                `Ignored GitHub workflow_run not matching paths: ${payload.repository.fullName}:${payload.workflowRun.path || payload.workflow?.path || '-'}`
+            );
             return;
         }
         enqueueWorkflowRunNotification(client, payload);

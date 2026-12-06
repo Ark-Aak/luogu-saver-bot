@@ -71,21 +71,38 @@ export function parseWorkflowRunPayload(payload: unknown): GitHubWorkflowRunPayl
     };
 }
 
-export function matchesWorkflowRunKeywords(payload: GitHubWorkflowRunPayload, keywords: readonly string[]): boolean {
-    const normalizedKeywords = keywords.map(keyword => keyword.trim().toLowerCase()).filter(keyword => keyword.length > 0);
-    if (normalizedKeywords.length === 0) return false;
+function normalizeWorkflowPath(value: string): string {
+    return value.trim().replace(/^\/+/, '').toLowerCase();
+}
 
-    const candidates = [
-        payload.workflowRun.name,
-        payload.workflowRun.displayTitle,
-        payload.workflowRun.path,
-        payload.workflow?.name ?? '',
-        payload.workflow?.path ?? ''
-    ]
-        .map(value => value.toLowerCase())
+export function matchesWorkflowRunPaths(payload: GitHubWorkflowRunPayload, workflowPaths: readonly string[]): boolean {
+    const candidatePaths = [payload.workflowRun.path, payload.workflow?.path ?? '']
+        .map(normalizeWorkflowPath)
         .filter(value => value.length > 0);
+    if (candidatePaths.length === 0) return false;
 
-    return candidates.some(candidate => normalizedKeywords.some(keyword => candidate.includes(keyword)));
+    const repoFullName = payload.repository.fullName.trim().toLowerCase();
+    for (const rawRule of workflowPaths) {
+        const trimmed = rawRule.trim();
+        if (!trimmed) continue;
+
+        const separatorIndex = trimmed.indexOf(':');
+        if (separatorIndex >= 0) {
+            const expectedRepo = trimmed.slice(0, separatorIndex).trim().toLowerCase();
+            const expectedPath = normalizeWorkflowPath(trimmed.slice(separatorIndex + 1));
+            if (expectedRepo && expectedPath && repoFullName === expectedRepo && candidatePaths.includes(expectedPath)) {
+                return true;
+            }
+            continue;
+        }
+
+        const expectedPath = normalizeWorkflowPath(trimmed);
+        if (expectedPath && candidatePaths.includes(expectedPath)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 export function formatWorkflowRunConclusion(conclusion: string, status: string): string {
