@@ -22,6 +22,7 @@ import { Moderation } from '@/utils/moderation';
 import { startWebhookServer } from '@/server/webhook';
 import { logger } from '@/utils/logger';
 import { setupGroupAddRequestHandler } from '@/handlers/group-add-request.handler';
+import { setupGroupLeaveNoticeHandler } from '@/handlers/group-leave-notice.handler';
 import { setupMessageEmbeddingHandler } from '@/handlers/message-embedding.handler';
 import { setupMessageEmbeddingNoticeHandler } from '@/handlers/message-embedding-notice.handler';
 import { startConfigReloadWatcher } from '@/config';
@@ -45,6 +46,7 @@ function initializeApp() {
     setupAntiSpamHandler();
     setupMessageEmbeddingHandler();
     setupGroupAddRequestHandler();
+    setupGroupLeaveNoticeHandler();
     setupMessageEmbeddingNoticeHandler();
     setupRegisteredMessageHandlers(client);
     setupRegisteredEventHandlers(client);

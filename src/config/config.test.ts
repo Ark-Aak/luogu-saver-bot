@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { ConfigLoader } from '@/config/loader';
 import { GroupSchema } from '@/config/schemas/group';
+import { WebhookSchema } from '@/config/schemas/webhook';
 import { isGroupEnabled } from '@/utils/group-policy';
 import { resolveQqLevel } from '@/utils/qq-profile';
 import { listChangedConfigPaths, preserveRestartRequiredConfig } from '@/config/reload';
@@ -16,7 +17,16 @@ test('group config defaults preserve existing behavior', () => {
     assert.equal(group.autoReviewEnabled, true);
     assert.deepEqual(group.autoApproveKeywords, []);
     assert.equal(group.autoApproveMinQqLevel, 0);
+    assert.equal(group.leaveNoticeEnabled, true);
     assert.equal(group.enabledGroupIds, null);
+});
+
+test('webhook config defaults actionsKeywords to Deploy and accepts custom keywords', () => {
+    const defaults = WebhookSchema.parse({});
+    assert.deepEqual(defaults.actionsKeywords, ['Deploy']);
+
+    const custom = WebhookSchema.parse({ actionsKeywords: ['Release', 'Publish'] });
+    assert.deepEqual(custom.actionsKeywords, ['Release', 'Publish']);
 });
 
 test('configured group IDs act as a strict allowlist', () => {

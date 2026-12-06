@@ -6,6 +6,7 @@ export const GROUP_FEATURE_MODULES = [
     'anti-spam',
     'image-moderation',
     'group-auto-review',
+    'group-leave-notice',
     'github-webhook',
     'uptime-webhook',
     'message-embedding'

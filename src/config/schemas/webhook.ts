@@ -7,5 +7,6 @@ export const WebhookSchema = z.object({
     notifyGroups: z.array(z.number()).default([]),
     notifyUsers: z.array(z.number()).default([]),
     debounceMs: z.number().int().nonnegative().default(3000),
-    maxPushCommits: z.number().int().positive().default(8)
+    maxPushCommits: z.number().int().positive().default(8),
+    actionsKeywords: z.array(z.string()).default(['Deploy'])
 });

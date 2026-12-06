@@ -83,3 +83,36 @@ export type GitHubPushDebounceState = {
     commits: Map<string, GitHubCommit>;
     sender: GitHubUser;
 };
+
+export type GitHubWorkflow = {
+    name: string;
+    path: string;
+};
+
+export type GitHubWorkflowRun = {
+    id: number;
+    name: string;
+    displayTitle: string;
+    path: string;
+    headBranch: string;
+    event: string;
+    status: string;
+    conclusion: string;
+    runNumber: number;
+    runAttempt: number;
+    htmlUrl: string;
+    actor: GitHubUser | null;
+};
+
+export type GitHubWorkflowRunPayload = {
+    action: string;
+    repository: GitHubRepository;
+    workflowRun: GitHubWorkflowRun;
+    workflow?: GitHubWorkflow;
+    sender: GitHubUser;
+};
+
+export type GitHubWorkflowRunDebounceState = {
+    timer: NodeJS.Timeout | null;
+    payload: GitHubWorkflowRunPayload;
+};

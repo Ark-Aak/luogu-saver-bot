@@ -4,6 +4,11 @@ import { config } from '@/config';
 import { sendGroupMessage, sendPrivateMessage } from '@/utils/client';
 import { logger } from '@/utils/logger';
 import {
+    formatWorkflowRunMessage,
+    matchesWorkflowRunKeywords,
+    parseWorkflowRunPayload
+} from '@/utils/github-actions';
+import {
     GitHubCommit,
     GitHubIssueLike,
     GitHubIssueLikeDebounceState,
@@ -14,11 +19,14 @@ import {
     GitHubPushPayload,
     GitHubRepository,
     GitHubUser,
-    GitHubWebhookPayload
+    GitHubWebhookPayload,
+    GitHubWorkflowRunDebounceState,
+    GitHubWorkflowRunPayload
 } from '@/types/github';
 
 const issueLikeDebounceStates = new Map<string, GitHubIssueLikeDebounceState>();
 const pushDebounceStates = new Map<string, GitHubPushDebounceState>();
+const workflowRunDebounceStates = new Map<string, GitHubWorkflowRunDebounceState>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return !!value && typeof value === 'object';
@@ -175,6 +183,10 @@ function getPushKey(payload: GitHubPushPayload): string {
     return `push:${payload.repository.fullName}:${payload.ref}`;
 }
 
+function getWorkflowRunKey(payload: GitHubWorkflowRunPayload): string {
+    return `workflow_run:${payload.repository.fullName}:${payload.workflowRun.id}:${payload.workflowRun.runAttempt}`;
+}
+
 async function sendNotification(client: NapLink, message: string): Promise<void> {
     const groupIds = config.webhook.notifyGroups;
     const userIds = config.webhook.notifyUsers;
@@ -323,6 +335,21 @@ function enqueuePushNotification(client: NapLink, payload: GitHubPushPayload): v
     pushDebounceStates.set(key, state);
 }
 
+function enqueueWorkflowRunNotification(client: NapLink, payload: GitHubWorkflowRunPayload): void {
+    const key = getWorkflowRunKey(payload);
+    const state = workflowRunDebounceStates.get(key) ?? {
+        timer: null,
+        payload
+    };
+
+    state.payload = payload;
+    state.timer = scheduleFlush(() => {
+        workflowRunDebounceStates.delete(key);
+        void sendNotification(client, formatWorkflowRunMessage(state.payload));
+    }, state.timer);
+    workflowRunDebounceStates.set(key, state);
+}
+
 export async function handleGitHubWebhook(client: NapLink, data: GitHubWebhookPayload): Promise<void> {
     logger.info(`Received GitHub webhook: event=${data.event || '-'}, delivery=${data.delivery || '-'}`);
 
@@ -369,6 +396,24 @@ export async function handleGitHubWebhook(client: NapLink, data: GitHubWebhookPa
             return;
         }
         enqueuePushNotification(client, payload);
+        return;
+    }
+
+    if (data.event === 'workflow_run') {
+        const payload = parseWorkflowRunPayload(data.payload);
+        if (!payload) {
+            logger.warn('Invalid GitHub workflow_run webhook payload.');
+            return;
+        }
+        if (payload.action !== 'completed') {
+            logger.info(`Ignored GitHub workflow_run action: ${payload.action}`);
+            return;
+        }
+        if (!matchesWorkflowRunKeywords(payload, config.webhook.actionsKeywords)) {
+            logger.info(`Ignored GitHub workflow_run not matching keywords: ${payload.workflowRun.name}`);
+            return;
+        }
+        enqueueWorkflowRunNotification(client, payload);
         return;
     }
 

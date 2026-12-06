@@ -10,6 +10,7 @@ const GROUP_FEATURE_MODULE_BY_NAME: Record<(typeof GROUP_FEATURE_MODULES)[number
     'anti-spam': true,
     'image-moderation': true,
     'group-auto-review': true,
+    'group-leave-notice': true,
     'github-webhook': true,
     'uptime-webhook': true,
     'message-embedding': true
