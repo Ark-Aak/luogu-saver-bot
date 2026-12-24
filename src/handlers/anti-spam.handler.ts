@@ -6,7 +6,6 @@ import { isAdminByData, isSuperUser } from '@/utils/permission';
 import { logger } from '@/utils/logger';
 import { VANILLA_QQ } from '@/constants/bot-qq';
 import { isNeedShrink } from '@/utils/anti-spam';
-import { MessageBuilder } from '@/utils/message-builder';
 import { registerMessageHandler } from '@/handlers/registry';
 import { isGroupEnabled } from '@/utils/group-policy';
 
@@ -44,15 +43,9 @@ export function setupAntiSpamHandler() {
                 return;
             }
             if (config.antiSpam.shrinkMemberMessage && isNeedShrink(data.message)) {
-                const loginInfo: OneBotV11.LoginInfo = {
-                    user_id: data.user_id,
-                    nickname:
-                        ((await client.getGroupMemberInfo(data.group_id, data.user_id)) as OneBotV11.GroupMemberInfo)
-                            ?.nickname || 'QQ用户'
-                };
                 try {
                     await client.sendGroupForwardMessage(data.group_id, [
-                        new MessageBuilder().segment(data.message).buildNode(loginInfo)
+                        { type: 'node', data: { id: String(data.message_id) } }
                     ]);
                     await client.deleteMessage(data.message_id);
                 } catch {}
